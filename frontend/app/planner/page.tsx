@@ -11,10 +11,13 @@ import {
   HiOutlineTrash,
   HiOutlineCpuChip,
   HiOutlinePlus,
+  HiOutlineArrowDownTray,
+  HiOutlineDocumentArrowDown,
 } from "react-icons/hi2";
 import { apiFetch, streamPlanGenerate } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { usePublicConfig } from "../lib/config";
+import { printPlanPdf, downloadPlanHtml } from "../lib/planExport";
 import type { LifePlan } from "../types";
 
 type SearchSource = { title: string; uri: string };
@@ -374,17 +377,40 @@ export default function PlannerPage() {
       )}
 
       {activePlan && (
-        <div className="space-y-5 rounded-lg border border-gray-200 bg-white p-5">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-emerald-600">
-              やりたいこと
-            </p>
-            <h2 className="mt-1 whitespace-pre-line text-lg font-bold text-gray-900">
-              {activePlan.plan_text}
-            </h2>
-            {activePlan.plan_summary && (
-              <p className="mt-1 text-sm text-gray-500">{activePlan.plan_summary}</p>
-            )}
+        <div id="plan-report" className="space-y-5 rounded-lg border border-gray-200 bg-white p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-emerald-600">
+                やりたいこと
+              </p>
+              <h2 className="mt-1 whitespace-pre-line text-lg font-bold text-gray-900">
+                {activePlan.plan_text}
+              </h2>
+              {activePlan.plan_summary && (
+                <p className="mt-1 text-sm text-gray-500">{activePlan.plan_summary}</p>
+              )}
+              <p className="mt-2 text-[11px] text-gray-400">
+                実現プランナーβ ・ {formatDate(activePlan.generated_at)} 作成
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printPlanPdf(activePlan)}
+                className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+              >
+                <HiOutlineArrowDownTray className="h-4 w-4" />
+                PDFで保存
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadPlanHtml(activePlan)}
+                className="flex items-center gap-1.5 rounded-md border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                <HiOutlineDocumentArrowDown className="h-4 w-4" />
+                HTMLで保存
+              </button>
+            </div>
           </div>
 
           {activePlan.schedule && activePlan.schedule.length > 0 && (
