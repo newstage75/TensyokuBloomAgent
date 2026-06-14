@@ -397,3 +397,111 @@ export async function streamChat(
     clearTimeout(timeoutId);
   }
 }
+
+// --- 汎用 SSE ストリーム (savings / review 用) -----------------------------
+
+type GenericStreamCallbacks = {
+  onStatus?: (data: Record<string, unknown> & { message?: string; elapsed?: number }) => void;
+  onAgent?: (data: { agent: string; type: string; name?: string; summary?: string; text?: string; message?: string; sources?: SearchSource[]; elapsed: number }) => void;
+  onDone?: (data: Record<string, unknown>) => void;
+  onError?: (err: Error) => void;
+};
+
+/**
+ * 汎用の POST + SSE ストリーム読み取り。status/agent/done/error の各イベントを
+ * コールバックへ振り分ける。matching/planner の個別実装と同じフレーム形式。
+ */
+export async function streamSSE(
+  path: string,
+  payload: Record<string, unknown>,
+  callbacks?: GenericStreamCallbacks,
+  opts?: { timeoutMs?: number; timeoutMessage?: string }
+): Promise<void> {
+  const token = await getToken();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const timeoutMessage = opts?.timeoutMessage ?? "処理がタイムアウトしました";
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 240_000);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err instanceof DOMException && err.name === "AbortError") {
+      callbacks?.onError?.(new Error(timeoutMessage));
+    } else {
+      callbacks?.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+    return;
+  }
+
+  if (!res.ok) {
+    clearTimeout(timeoutId);
+    callbacks?.onError?.(await buildApiError(res));
+    return;
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) {
+    clearTimeout(timeoutId);
+    callbacks?.onError?.(new Error("No response body"));
+    return;
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() ?? "";
+      for (const part of parts) {
+        let eventType = "message";
+        let data = "";
+        for (const line of part.split("\n")) {
+          if (line.startsWith("event: ")) eventType = line.slice(7).trim();
+          else if (line.startsWith("data: ")) data = line.slice(6);
+        }
+        if (!data) continue;
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        switch (eventType) {
+          case "status":
+            callbacks?.onStatus?.(parsed as never);
+            break;
+          case "agent":
+            callbacks?.onAgent?.(parsed as never);
+            break;
+          case "done":
+            callbacks?.onDone?.(parsed);
+            break;
+          case "error":
+            callbacks?.onError?.(new Error(String(parsed.message ?? "エラーが発生しました")));
+            break;
+        }
+      }
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      callbacks?.onError?.(new Error(timeoutMessage));
+    } else {
+      callbacks?.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}

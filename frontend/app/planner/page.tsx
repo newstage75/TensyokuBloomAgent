@@ -14,12 +14,14 @@ import {
   HiOutlineArrowDownTray,
   HiOutlineDocumentArrowDown,
   HiOutlineClipboardDocumentCheck,
+  HiOutlineArrowPath,
 } from "react-icons/hi2";
-import { apiFetch, streamPlanGenerate } from "../lib/api";
+import Link from "next/link";
+import { apiFetch, streamPlanGenerate, streamSSE } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { usePublicConfig } from "../lib/config";
 import { printPlanPdf, downloadPlanHtml } from "../lib/planExport";
-import type { LifePlan } from "../types";
+import type { LifePlan, PlanReview } from "../types";
 
 type SearchSource = { title: string; uri: string };
 
@@ -196,6 +198,38 @@ export default function PlannerPage() {
       setImportState("idle");
       alert(err instanceof Error ? err.message : "登録に失敗しました");
     }
+  };
+
+  const [review, setReview] = useState<PlanReview | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
+  // プランを切り替えたら前の見直し結果はクリア
+  useEffect(() => {
+    setReview(null);
+    setReviewError(null);
+  }, [activePlan?.id]);
+
+  const handleReview = async () => {
+    if (!activePlan || reviewing) return;
+    setReviewing(true);
+    setReview(null);
+    setReviewError(null);
+    await streamSSE(
+      "/api/review/generate",
+      { plan_id: activePlan.id },
+      {
+        onDone: (data) => {
+          setReview((data.review as PlanReview) ?? null);
+          setReviewing(false);
+        },
+        onError: (err) => {
+          setReviewError(err.message);
+          setReviewing(false);
+        },
+      },
+      { timeoutMs: 120_000, timeoutMessage: "計画見直しがタイムアウトしました" }
+    );
   };
 
   const handleDeletePlan = async (id: string) => {
@@ -438,8 +472,85 @@ export default function PlannerPage() {
                 <HiOutlineDocumentArrowDown className="h-4 w-4" />
                 HTML
               </button>
+              <button
+                type="button"
+                onClick={handleReview}
+                disabled={reviewing}
+                className="flex items-center gap-1.5 rounded-md border border-indigo-300 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+              >
+                <HiOutlineArrowPath className={`h-4 w-4 ${reviewing ? "animate-spin" : ""}`} />
+                {reviewing ? "見直し中…" : "計画を見直す"}
+              </button>
+              {activePlan.total_cost && (
+                <Link
+                  href={`/savings?target=${encodeURIComponent(activePlan.total_cost)}`}
+                  className="flex items-center gap-1.5 rounded-md border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                >
+                  <HiOutlineBanknotes className="h-4 w-4" />
+                  貯金プラン
+                </Link>
+              )}
             </div>
           </div>
+
+          {reviewError && (
+            <div className="print-hidden rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+              {reviewError}
+            </div>
+          )}
+
+          {review && (
+            <div className="print-hidden rounded-lg border border-indigo-200 bg-indigo-50/50 p-4">
+              <div className="flex items-center gap-2">
+                <HiOutlineArrowPath className="h-5 w-5 text-indigo-600" />
+                <h3 className="text-sm font-semibold text-gray-800">計画見直しの結果</h3>
+                <span className="rounded-full border border-indigo-300 bg-white px-2 py-0.5 text-xs font-medium text-indigo-700">
+                  {review.status}
+                </span>
+              </div>
+              {review.progress_summary && (
+                <p className="mt-2 text-xs text-gray-500">{review.progress_summary}</p>
+              )}
+              <p className="mt-2 text-sm text-gray-700">{review.assessment}</p>
+
+              {review.adjustments && review.adjustments.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-xs font-semibold text-gray-600">見直し案</p>
+                  <ul className="mt-1 space-y-1.5">
+                    {review.adjustments.map((a, i) => (
+                      <li key={i} className="rounded-md border border-gray-200 bg-white p-2.5 text-sm">
+                        <span className="mr-2 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                          {a.area}
+                        </span>
+                        <span className="text-gray-800">{a.suggestion}</span>
+                        <p className="mt-0.5 text-xs text-gray-500">{a.reason}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {review.next_actions && review.next_actions.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-xs font-semibold text-gray-600">次にやること</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-gray-700">
+                    {review.next_actions.map((n, i) => (
+                      <li key={i}>
+                        {n.action}
+                        <span className="text-xs text-gray-400">（{n.why}）</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {review.encouragement && (
+                <p className="mt-3 rounded-md bg-white p-2.5 text-sm text-indigo-700">
+                  💪 {review.encouragement}
+                </p>
+              )}
+            </div>
+          )}
 
           {activePlan.schedule && activePlan.schedule.length > 0 && (
             <Section
@@ -471,7 +582,12 @@ export default function PlannerPage() {
               title="必要な費用"
             >
               <div className="overflow-hidden rounded-md border border-gray-200">
-                <table className="w-full text-sm">
+                <table className="w-full table-fixed text-sm">
+                  <colgroup>
+                    <col className="w-1/2" />
+                    <col className="w-[28%]" />
+                    <col className="w-[22%]" />
+                  </colgroup>
                   <thead className="bg-gray-50 text-left text-xs text-gray-500">
                     <tr>
                       <th className="px-3 py-2 font-medium">項目</th>
@@ -483,15 +599,15 @@ export default function PlannerPage() {
                     {activePlan.costs.map((c, i) => (
                       <tr key={i} className="border-t border-gray-100 align-top">
                         <td className="px-3 py-2">
-                          <p className="font-medium text-gray-800">{c.item}</p>
+                          <p className="break-words font-medium text-gray-800">{c.item}</p>
                           {c.note && (
-                            <p className="mt-0.5 text-xs text-gray-500">{c.note}</p>
+                            <p className="mt-0.5 break-words text-xs text-gray-500">{c.note}</p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right font-medium text-emerald-700">
+                        <td className="break-words px-3 py-2 text-right font-medium text-emerald-700">
                           {c.amount}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500">
+                        <td className="break-words px-3 py-2 text-xs text-gray-500">
                           {c.timing ?? "—"}
                         </td>
                       </tr>
@@ -502,7 +618,7 @@ export default function PlannerPage() {
                       <tr className="border-t-2 border-emerald-200 bg-emerald-50">
                         <td className="px-3 py-2 font-semibold text-gray-800">概算合計</td>
                         <td
-                          className="whitespace-nowrap px-3 py-2 text-right font-bold text-emerald-700"
+                          className="break-words px-3 py-2 text-right font-bold text-emerald-700"
                           colSpan={2}
                         >
                           {activePlan.total_cost}

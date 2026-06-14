@@ -140,11 +140,14 @@ export function buildPlanHtml(
   .phase-period { color: var(--muted); font-size: 12px; }
   .schedule ul { margin: 4px 0 0; padding-left: 20px; }
   .schedule li { font-size: 14px; }
-  table.costs { width: 100%; border-collapse: collapse; font-size: 14px; }
-  table.costs th, table.costs td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.costs { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+  table.costs th, table.costs td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; word-break: break-word; }
+  table.costs th:nth-child(1), table.costs td:nth-child(1) { width: 50%; }
+  table.costs th:nth-child(2), table.costs td:nth-child(2) { width: 28%; }
+  table.costs th:nth-child(3), table.costs td:nth-child(3) { width: 22%; }
   table.costs thead th { background: #f9fafb; color: var(--muted); font-size: 12px; }
-  table.costs .amount { text-align: right; white-space: nowrap; color: var(--accent); font-weight: 700; }
-  table.costs .timing { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  table.costs .amount { text-align: right; color: var(--accent); font-weight: 700; }
+  table.costs .timing { color: var(--muted); font-size: 12px; }
   table.costs .note { color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 2px; }
   table.costs tfoot td { background: var(--accent-soft); font-weight: 700; border-bottom: none; border-top: 2px solid var(--accent); }
   ul.tips { list-style: none; padding: 0; margin: 0; }

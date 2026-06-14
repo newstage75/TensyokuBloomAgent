@@ -23,6 +23,8 @@ _session_service = InMemorySessionService()
 _insight_runner: Runner | None = None
 _roadmap_runner: Runner | None = None
 _planner_runner: Runner | None = None
+_savings_runner: Runner | None = None
+_review_runner: Runner | None = None
 
 
 def _get_insight_runner() -> Runner:
@@ -59,6 +61,30 @@ def _get_planner_runner() -> Runner:
             session_service=_session_service,
         )
     return _planner_runner
+
+
+def _get_savings_runner() -> Runner:
+    global _savings_runner
+    if _savings_runner is None:
+        from agent.savings_planner.agent import savings_planner_agent
+        _savings_runner = Runner(
+            agent=savings_planner_agent,
+            app_name=APP_NAME,
+            session_service=_session_service,
+        )
+    return _savings_runner
+
+
+def _get_review_runner() -> Runner:
+    global _review_runner
+    if _review_runner is None:
+        from agent.plan_reviewer.agent import plan_reviewer_agent
+        _review_runner = Runner(
+            agent=plan_reviewer_agent,
+            app_name=APP_NAME,
+            session_service=_session_service,
+        )
+    return _review_runner
 
 
 async def _run_agent(
@@ -218,4 +244,30 @@ def stream_plan_generation(
             f"やりたいこと:\n{plan_text}"
         ),
         state={"uid": uid, "plan_id": plan_id, "plan_text": plan_text},
+    )
+
+
+def stream_savings_generation(
+    uid: str, savings_id: str, message: str
+) -> AsyncGenerator[dict, None]:
+    """Stream the savings_planner agent. Yields progress events."""
+    runner = _get_savings_runner()
+    return stream_agent_events(
+        runner,
+        user_id=uid,
+        message=message,
+        state={"uid": uid, "savings_id": savings_id},
+    )
+
+
+def stream_plan_review(
+    uid: str, plan_id: str, message: str
+) -> AsyncGenerator[dict, None]:
+    """Stream the plan_reviewer agent. Yields progress events."""
+    runner = _get_review_runner()
+    return stream_agent_events(
+        runner,
+        user_id=uid,
+        message=message,
+        state={"uid": uid, "plan_id": plan_id},
     )

@@ -13,6 +13,8 @@ from routers import (
     matching,
     planner,
     public_config,
+    review,
+    savings,
     skills,
     sparring,
     tasks,
@@ -49,6 +51,8 @@ app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
 app.include_router(matching.router, prefix="/api/matching", tags=["matching"])
 app.include_router(planner.router, prefix="/api/planner", tags=["planner"])
 app.include_router(tasks.router, prefix="/api/tasks", tags=["tasks"])
+app.include_router(savings.router, prefix="/api/savings", tags=["savings"])
+app.include_router(review.router, prefix="/api/review", tags=["review"])
 app.include_router(insights.router, prefix="/api", tags=["insights"])
 app.include_router(history.router, prefix="/api", tags=["history"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])

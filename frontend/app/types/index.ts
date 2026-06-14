@@ -151,6 +151,57 @@ export type LifePlan = {
   generated_at: string;
 };
 
+export type SavingsMilestone = {
+  label: string;
+  target: string;
+  note?: string;
+};
+
+export type SavingsTip = {
+  title: string;
+  detail: string;
+  estimated_effect?: string;
+};
+
+export type SavingsPlan = {
+  id: string;
+  savings_id?: string;
+  target_amount: string;
+  summary?: string;
+  monthly_required?: string;
+  duration?: string;
+  milestones?: SavingsMilestone[];
+  saving_tips?: SavingsTip[];
+  sources?: PlanSource[];
+  input?: {
+    target_amount?: string;
+    monthly_saving?: string;
+    target_period?: string;
+    context?: string;
+  };
+  generated_at: string;
+};
+
+export type PlanReviewAdjustment = {
+  area: string;
+  suggestion: string;
+  reason: string;
+};
+
+export type PlanReviewNextAction = {
+  action: string;
+  why: string;
+};
+
+export type PlanReview = {
+  status: string;
+  progress_summary?: string;
+  assessment: string;
+  adjustments?: PlanReviewAdjustment[];
+  next_actions?: PlanReviewNextAction[];
+  encouragement?: string;
+};
+
 export type PlanTask = {
   id: string;
   text: string;

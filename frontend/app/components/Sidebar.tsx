@@ -15,6 +15,7 @@ import {
   HiOutlineShieldCheck,
   HiOutlineCalendarDays,
   HiOutlineClipboardDocumentList,
+  HiOutlineBanknotes,
 } from "react-icons/hi2";
 import { useEffect, useState, type ComponentType } from "react";
 import { useAuth } from "../lib/auth";
@@ -53,6 +54,7 @@ const navGroups: NavGroup[] = [
       { href: "/matching", label: "深掘りエージェントβ", icon: HiOutlineMap },
       { href: "/planner", label: "実現プランナーβ", icon: HiOutlineCalendarDays },
       { href: "/tasks", label: "やることリスト", icon: HiOutlineClipboardDocumentList },
+      { href: "/savings", label: "貯金プランナーβ", icon: HiOutlineBanknotes },
       { href: "/skills", label: "スキル登録", icon: HiOutlineAcademicCap },
       { href: "/sparring", label: "知識の壁打ちβ", icon: HiOutlineChatBubbleLeftRight },
       { href: "/sparring/notes", label: "知識ノートβ", icon: HiOutlineBookOpen },
