@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from google.cloud.firestore_v1 import AsyncClient
 from google.cloud import firestore as firestore_module
@@ -490,6 +490,75 @@ async def delete_life_plan(uid: str, plan_id: str) -> bool:
     db = _get_db()
     doc_ref = (
         db.collection("users").document(uid).collection("life_plans").document(plan_id)
+    )
+    doc = await doc_ref.get()
+    if not doc.exists:
+        return False
+    await doc_ref.delete()
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Plan Tasks (実現プランのスケジュール → アプリ内タスク)
+# ---------------------------------------------------------------------------
+
+
+async def get_plan_tasks(uid: str) -> list[dict]:
+    """List all plan tasks for a user (oldest-created first for stable ordering)."""
+    db = _get_db()
+    ref = db.collection("users").document(uid).collection("plan_tasks")
+    query = ref.order_by("created_at", direction=firestore_module.Query.ASCENDING)
+    items: list[dict] = []
+    async for doc in query.stream():
+        item = doc.to_dict()
+        item["id"] = doc.id
+        items.append(item)
+    return items
+
+
+async def add_plan_tasks(uid: str, tasks: list[dict]) -> list[dict]:
+    """Bulk-create plan tasks. Returns the created docs with ids."""
+    db = _get_db()
+    ref = db.collection("users").document(uid).collection("plan_tasks")
+    now = datetime.now(timezone.utc)
+    created: list[dict] = []
+    for i, task in enumerate(tasks):
+        doc_ref = ref.document()
+        data = {
+            "text": task["text"],
+            "phase": task.get("phase"),
+            "period": task.get("period"),
+            "plan_id": task.get("plan_id"),
+            "plan_summary": task.get("plan_summary"),
+            "done": False,
+            # 同一バッチ内の作成順を保つため秒以下をずらす
+            "created_at": now + timedelta(microseconds=i),
+        }
+        await doc_ref.set(data)
+        created.append({"id": doc_ref.id, **data})
+    return created
+
+
+async def set_plan_task_done(uid: str, task_id: str, done: bool) -> dict | None:
+    db = _get_db()
+    doc_ref = (
+        db.collection("users").document(uid).collection("plan_tasks").document(task_id)
+    )
+    doc = await doc_ref.get()
+    if not doc.exists:
+        return None
+    update = {"done": done, "done_at": datetime.now(timezone.utc) if done else None}
+    await doc_ref.update(update)
+    data = doc.to_dict()
+    data.update(update)
+    data["id"] = task_id
+    return data
+
+
+async def delete_plan_task(uid: str, task_id: str) -> bool:
+    db = _get_db()
+    doc_ref = (
+        db.collection("users").document(uid).collection("plan_tasks").document(task_id)
     )
     doc = await doc_ref.get()
     if not doc.exists:

@@ -13,6 +13,7 @@ import {
   HiOutlinePlus,
   HiOutlineArrowDownTray,
   HiOutlineDocumentArrowDown,
+  HiOutlineClipboardDocumentCheck,
 } from "react-icons/hi2";
 import { apiFetch, streamPlanGenerate } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -177,6 +178,24 @@ export default function PlannerPage() {
         },
       }
     );
+  };
+
+  const [importState, setImportState] = useState<"idle" | "importing" | "done">("idle");
+
+  const handleImportSchedule = async () => {
+    if (!activePlan || importState === "importing") return;
+    setImportState("importing");
+    try {
+      const res = await apiFetch<{ count: number }>("/api/tasks/import", {
+        method: "POST",
+        body: JSON.stringify({ plan_id: activePlan.id }),
+      });
+      setImportState("done");
+      alert(`${res.count}件のタスクを「やることリスト」に登録しました`);
+    } catch (err) {
+      setImportState("idle");
+      alert(err instanceof Error ? err.message : "登録に失敗しました");
+    }
   };
 
   const handleDeletePlan = async (id: string) => {
@@ -393,14 +412,23 @@ export default function PlannerPage() {
                 実現プランナーβ ・ {formatDate(activePlan.generated_at)} 作成
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="print-hidden flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleImportSchedule}
+                disabled={importState === "importing"}
+                className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <HiOutlineClipboardDocumentCheck className="h-4 w-4" />
+                {importState === "importing" ? "登録中…" : "スケジュールを登録"}
+              </button>
               <button
                 type="button"
                 onClick={() => printPlanPdf(activePlan)}
-                className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                className="flex items-center gap-1.5 rounded-md border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
               >
                 <HiOutlineArrowDownTray className="h-4 w-4" />
-                PDFで保存
+                PDF
               </button>
               <button
                 type="button"
@@ -408,7 +436,7 @@ export default function PlannerPage() {
                 className="flex items-center gap-1.5 rounded-md border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
               >
                 <HiOutlineDocumentArrowDown className="h-4 w-4" />
-                HTMLで保存
+                HTML
               </button>
             </div>
           </div>

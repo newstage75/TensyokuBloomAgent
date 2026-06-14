@@ -151,6 +151,18 @@ export type LifePlan = {
   generated_at: string;
 };
 
+export type PlanTask = {
+  id: string;
+  text: string;
+  phase?: string | null;
+  period?: string | null;
+  plan_id?: string | null;
+  plan_summary?: string | null;
+  done: boolean;
+  done_at?: string | null;
+  created_at?: string;
+};
+
 export type JourneyProgress = {
   discover_completed: boolean;
   vision_completed: boolean;
