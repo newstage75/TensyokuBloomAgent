@@ -177,6 +177,108 @@ export async function streamRoadmapGenerate(
   }
 }
 
+type PlanStreamCallbacks = {
+  onStatus?: (data: { phase: string; message: string; elapsed: number; total: number; plan_id?: string }) => void;
+  onAgent?: (data: { agent: string; type: string; name?: string; args?: Record<string, unknown>; summary?: string; text?: string; message?: string; sources?: SearchSource[]; elapsed: number }) => void;
+  onDone?: (data: { plan_id: string; elapsed: number; total: number }) => void;
+  onError?: (err: Error) => void;
+};
+
+export async function streamPlanGenerate(
+  payload: { plan_text: string; plan_id?: string },
+  callbacks?: PlanStreamCallbacks
+): Promise<void> {
+  const token = await getToken();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  // バックエンド表示は180秒。クライアント側は60秒の保険を入れて240秒で abort。
+  const timeoutId = setTimeout(() => controller.abort(), 240_000);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/planner/generate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err instanceof DOMException && err.name === "AbortError") {
+      callbacks?.onError?.(new Error("プラン作成がタイムアウトしました"));
+    } else {
+      callbacks?.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+    return;
+  }
+
+  if (!res.ok) {
+    clearTimeout(timeoutId);
+    callbacks?.onError?.(await buildApiError(res));
+    return;
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) {
+    clearTimeout(timeoutId);
+    callbacks?.onError?.(new Error("No response body"));
+    return;
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() ?? "";
+
+      for (const part of parts) {
+        let eventType = "message";
+        let data = "";
+        for (const line of part.split("\n")) {
+          if (line.startsWith("event: ")) eventType = line.slice(7).trim();
+          else if (line.startsWith("data: ")) data = line.slice(6);
+        }
+        if (!data) continue;
+        let parsed: Record<string, unknown> = {};
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        switch (eventType) {
+          case "status":
+            callbacks?.onStatus?.(parsed as never);
+            break;
+          case "agent":
+            callbacks?.onAgent?.(parsed as never);
+            break;
+          case "done":
+            callbacks?.onDone?.(parsed as never);
+            break;
+          case "error":
+            callbacks?.onError?.(new Error(String(parsed.message ?? "エラーが発生しました")));
+            break;
+        }
+      }
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      callbacks?.onError?.(new Error("プラン作成がタイムアウトしました"));
+    } else {
+      callbacks?.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 type StreamChatCallbacks = {
   onSession?: (sessionId: string) => void;
   onChunk?: (text: string) => void;

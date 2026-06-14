@@ -7,6 +7,35 @@
 
 from __future__ import annotations
 
+import sys
+import types as _types
+
+
+def _install_adk_stubs() -> None:
+    """google-adk / google-genai はローカルvenvに無い。
+
+    agent_service / planner router の import を通すための最小スタブを
+    sys.modules に注入する(テストでは実際のエージェントは呼ばずモックする)。
+    """
+    if "google.adk.runners" not in sys.modules:
+        runners = _types.ModuleType("google.adk.runners")
+        runners.Runner = type("Runner", (), {})
+        sys.modules["google.adk"] = _types.ModuleType("google.adk")
+        sys.modules["google.adk.runners"] = runners
+
+        sessions = _types.ModuleType("google.adk.sessions")
+        sessions.InMemorySessionService = type("InMemorySessionService", (), {})
+        sys.modules["google.adk.sessions"] = sessions
+
+    if "google.genai" not in sys.modules:
+        genai = _types.ModuleType("google.genai")
+        genai.types = _types.ModuleType("google.genai.types")
+        sys.modules["google.genai"] = genai
+        sys.modules["google.genai.types"] = genai.types
+
+
+_install_adk_stubs()
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

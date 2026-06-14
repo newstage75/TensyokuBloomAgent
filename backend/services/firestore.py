@@ -444,6 +444,61 @@ async def delete_roadmap(uid: str, goal_id: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Life Plans (実現プランナーβ)
+# ---------------------------------------------------------------------------
+
+
+async def get_life_plans(uid: str) -> list[dict]:
+    """List all saved life plans for a user (newest first)."""
+    db = _get_db()
+    ref = db.collection("users").document(uid).collection("life_plans")
+    query = ref.order_by("generated_at", direction=firestore_module.Query.DESCENDING)
+    items: list[dict] = []
+    async for doc in query.stream():
+        item = doc.to_dict()
+        item["id"] = doc.id
+        items.append(item)
+    return items
+
+
+async def get_life_plan(uid: str, plan_id: str) -> dict | None:
+    db = _get_db()
+    doc = (
+        await db.collection("users")
+        .document(uid)
+        .collection("life_plans")
+        .document(plan_id)
+        .get()
+    )
+    if not doc.exists:
+        return None
+    data = doc.to_dict()
+    data["id"] = doc.id
+    return data
+
+
+async def save_life_plan(uid: str, plan_id: str, plan: dict) -> None:
+    db = _get_db()
+    payload = {**plan}
+    payload.setdefault("generated_at", datetime.now(timezone.utc))
+    await db.collection("users").document(uid).collection("life_plans").document(
+        plan_id
+    ).set(payload)
+
+
+async def delete_life_plan(uid: str, plan_id: str) -> bool:
+    db = _get_db()
+    doc_ref = (
+        db.collection("users").document(uid).collection("life_plans").document(plan_id)
+    )
+    doc = await doc_ref.get()
+    if not doc.exists:
+        return False
+    await doc_ref.delete()
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Insights
 # ---------------------------------------------------------------------------
 

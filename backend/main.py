@@ -11,6 +11,7 @@ from routers import (
     history,
     insights,
     matching,
+    planner,
     public_config,
     skills,
     sparring,
@@ -45,6 +46,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(skills.router, prefix="/api/skills", tags=["skills"])
 app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
 app.include_router(matching.router, prefix="/api/matching", tags=["matching"])
+app.include_router(planner.router, prefix="/api/planner", tags=["planner"])
 app.include_router(insights.router, prefix="/api", tags=["insights"])
 app.include_router(history.router, prefix="/api", tags=["history"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])

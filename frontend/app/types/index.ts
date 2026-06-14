@@ -115,6 +115,42 @@ export type Roadmap = {
   generated_at: string;
 };
 
+export type PlanSchedulePhase = {
+  phase: string;
+  period: string;
+  milestones: string[];
+};
+
+export type PlanCost = {
+  item: string;
+  amount: string;
+  note?: string;
+  timing?: string;
+};
+
+export type PlanTip = {
+  title: string;
+  detail: string;
+};
+
+export type PlanSource = {
+  title: string;
+  url: string;
+};
+
+export type LifePlan = {
+  id: string;
+  plan_id?: string;
+  plan_text: string;
+  plan_summary?: string;
+  schedule?: PlanSchedulePhase[];
+  costs?: PlanCost[];
+  total_cost?: string;
+  tips?: PlanTip[];
+  sources?: PlanSource[];
+  generated_at: string;
+};
+
 export type JourneyProgress = {
   discover_completed: boolean;
   vision_completed: boolean;

@@ -22,6 +22,7 @@ _session_service = InMemorySessionService()
 # Lazy-loaded runners
 _insight_runner: Runner | None = None
 _roadmap_runner: Runner | None = None
+_planner_runner: Runner | None = None
 
 
 def _get_insight_runner() -> Runner:
@@ -46,6 +47,18 @@ def _get_roadmap_runner() -> Runner:
             session_service=_session_service,
         )
     return _roadmap_runner
+
+
+def _get_planner_runner() -> Runner:
+    global _planner_runner
+    if _planner_runner is None:
+        from agent.life_planner.agent import life_planner_agent
+        _planner_runner = Runner(
+            agent=life_planner_agent,
+            app_name=APP_NAME,
+            session_service=_session_service,
+        )
+    return _planner_runner
 
 
 async def _run_agent(
@@ -188,4 +201,21 @@ def stream_roadmap_generation(
             f"目標: {goal_text}"
         ),
         state={"uid": uid, "goal_id": goal_id, "goal_text": goal_text},
+    )
+
+
+def stream_plan_generation(
+    uid: str, plan_text: str, plan_id: str
+) -> AsyncGenerator[dict, None]:
+    """Stream the life_planner agent. Yields progress events."""
+    runner = _get_planner_runner()
+    return stream_agent_events(
+        runner,
+        user_id=uid,
+        message=(
+            f"以下の「やりたいこと」を実現するためのスケジュールと、"
+            f"必要な費用（金額）を調査して構造化して提案してください。\n\n"
+            f"やりたいこと:\n{plan_text}"
+        ),
+        state={"uid": uid, "plan_id": plan_id, "plan_text": plan_text},
     )
