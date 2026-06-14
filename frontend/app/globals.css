@@ -16,3 +16,31 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* 印刷(PDF保存)時は #plan-report だけを表示し、サイドバー等のUIを隠す。
+   visibility を使うことでレイアウトのDOM構造を変えずに対象だけ印刷する。 */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #plan-report,
+  #plan-report * {
+    visibility: visible;
+  }
+  #plan-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+  /* 印刷時に隠す要素(ボタン等) */
+  .print-hidden {
+    display: none !important;
+  }
+  @page {
+    margin: 14mm;
+  }
+}
