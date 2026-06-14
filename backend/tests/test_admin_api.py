@@ -150,3 +150,45 @@ class TestUsers:
         login_as(app, make_user())
         assert client.get("/api/admin/users").status_code == 403
         assert client.get("/api/admin/usage/daily").status_code == 403
+
+
+class TestGuests:
+    def test_lists_guest_workspaces_with_counts(self, client, as_admin, monkeypatch):
+        async def fake_count(ref):
+            return 2  # 各サブコレクション2件
+
+        monkeypatch.setattr(admin_module, "_count", fake_count)
+        monkeypatch.setattr(admin_module, "current_logical_date", lambda: "20260615")
+        monkeypatch.setattr(admin_module, "_get_db", lambda: FakeDB({}))
+
+        res = client.get("/api/admin/guests?days=3")
+        assert res.status_code == 200
+        body = res.json()
+        # 新しい日付が先頭
+        assert [d["date"] for d in body["days"]] == ["20260615", "20260614", "20260613"]
+        # guest_uid のフォーマット
+        assert body["days"][0]["guest_uid"] == f"{settings.guest_uid_prefix}20260615"
+        # 5サブコレクション × 2件 = 10
+        assert body["days"][0]["total"] == 10
+        assert body["active_days"] == 3
+
+    def test_inactive_days_have_zero_total(self, client, as_admin, monkeypatch):
+        async def fake_count(ref):
+            return 0
+
+        monkeypatch.setattr(admin_module, "_count", fake_count)
+        monkeypatch.setattr(admin_module, "current_logical_date", lambda: "20260615")
+        monkeypatch.setattr(admin_module, "_get_db", lambda: FakeDB({}))
+
+        res = client.get("/api/admin/guests?days=5")
+        body = res.json()
+        assert body["active_days"] == 0
+        assert all(d["total"] == 0 for d in body["days"])
+
+    def test_requires_admin(self, app, client):
+        login_as(app, make_user())
+        assert client.get("/api/admin/guests").status_code == 403
+
+    @pytest.mark.parametrize("days", [0, 61])
+    def test_days_out_of_range(self, client, as_admin, days):
+        assert client.get(f"/api/admin/guests?days={days}").status_code == 422

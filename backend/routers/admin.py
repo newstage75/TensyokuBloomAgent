@@ -26,6 +26,15 @@ USERS_LIMIT = 50
 
 COUNTED_SUBCOLLECTIONS = ("chat_sessions", "skills", "roadmaps", "sparring_notes")
 
+# ゲストワークスペースで集計するサブコレクション(プランナー系も含む)
+GUEST_COUNTED_SUBCOLLECTIONS = (
+    "chat_sessions",
+    "life_plans",
+    "plan_tasks",
+    "roadmaps",
+    "skills",
+)
+
 
 async def _count(ref) -> int:
     result = await ref.count(alias="c").get()
@@ -94,6 +103,45 @@ async def admin_users(_: UserInfo = Depends(require_admin)):
 
     enriched = await asyncio.gather(*[_with_counts(u) for u in users])
     return {"users": list(enriched), "limit": USERS_LIMIT}
+
+
+@router.get("/guests")
+async def admin_guests(
+    days: int = Query(default=14, ge=1, le=60),
+    _: UserInfo = Depends(require_admin),
+):
+    """ゲストワークスペースの日次活動（新しい順）。
+
+    ゲストは ``users/{guest_uid_prefix}{YYYYMMDD}`` を論理日ごとに共有する。
+    親ドキュメントは存在しない（phantom）が、サブコレクションは count 集計
+    できるので、直近N日分のワークスペースの活動量を返す。
+    """
+    db = _get_db()
+    base = datetime.strptime(current_logical_date(), "%Y%m%d")
+    # 新しい日付を先頭に
+    dates = [(base - timedelta(days=i)).strftime("%Y%m%d") for i in range(days)]
+
+    async def _guest_day(date_str: str) -> dict:
+        guest_uid = f"{settings.guest_uid_prefix}{date_str}"
+        ref = db.collection("users").document(guest_uid)
+        counts = await asyncio.gather(
+            *[_count(ref.collection(name)) for name in GUEST_COUNTED_SUBCOLLECTIONS]
+        )
+        count_map = dict(zip(GUEST_COUNTED_SUBCOLLECTIONS, counts))
+        return {
+            "date": date_str,
+            "guest_uid": guest_uid,
+            "counts": count_map,
+            "total": sum(count_map.values()),
+        }
+
+    guest_days = await asyncio.gather(*[_guest_day(d) for d in dates])
+    active_days = [g for g in guest_days if g["total"] > 0]
+    return {
+        "guest_enabled": settings.guest_enabled,
+        "days": guest_days,
+        "active_days": len(active_days),
+    }
 
 
 @router.get("/usage/daily")

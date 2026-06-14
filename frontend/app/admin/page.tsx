@@ -41,7 +41,21 @@ type DailyUsage = {
   deep_research: number;
 };
 
+type GuestDay = {
+  date: string; // YYYYMMDD
+  guest_uid: string;
+  counts: {
+    chat_sessions: number;
+    life_plans: number;
+    plan_tasks: number;
+    roadmaps: number;
+    skills: number;
+  };
+  total: number;
+};
+
 const USAGE_DAYS = 14;
+const GUEST_DAYS = 14;
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -129,6 +143,53 @@ function UsageBarChart({ days }: { days: DailyUsage[] }) {
   );
 }
 
+function formatYyyymmddFull(date: string): string {
+  return `${date.slice(0, 4)}/${parseInt(date.slice(4, 6), 10)}/${parseInt(date.slice(6, 8), 10)}`;
+}
+
+function GuestActivityTable({ days }: { days: GuestDay[] }) {
+  const active = days.filter((d) => d.total > 0);
+  if (active.length === 0) {
+    return (
+      <p className="py-6 text-center text-sm text-gray-500">
+        この期間にゲストの活動はありません。
+      </p>
+    );
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wider text-gray-400">
+            <th className="px-3 py-2 font-semibold">日付</th>
+            <th className="px-3 py-2 text-right font-semibold">対話</th>
+            <th className="px-3 py-2 text-right font-semibold">実現プラン</th>
+            <th className="px-3 py-2 text-right font-semibold">やること</th>
+            <th className="px-3 py-2 text-right font-semibold">ロードマップ</th>
+            <th className="px-3 py-2 text-right font-semibold">スキル</th>
+            <th className="px-3 py-2 text-right font-semibold">合計</th>
+          </tr>
+        </thead>
+        <tbody>
+          {active.map((d) => (
+            <tr key={d.date} className="border-b border-gray-100">
+              <td className="px-3 py-2 font-medium text-gray-800">
+                {formatYyyymmddFull(d.date)}
+              </td>
+              <td className="px-3 py-2 text-right text-gray-700">{d.counts.chat_sessions}</td>
+              <td className="px-3 py-2 text-right text-gray-700">{d.counts.life_plans}</td>
+              <td className="px-3 py-2 text-right text-gray-700">{d.counts.plan_tasks}</td>
+              <td className="px-3 py-2 text-right text-gray-700">{d.counts.roadmaps}</td>
+              <td className="px-3 py-2 text-right text-gray-700">{d.counts.skills}</td>
+              <td className="px-3 py-2 text-right font-semibold text-indigo-600">{d.total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function UsersTable({ users }: { users: AdminUser[] }) {
   if (users.length === 0) {
     return (
@@ -192,6 +253,7 @@ export default function AdminPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [daily, setDaily] = useState<DailyUsage[]>([]);
+  const [guests, setGuests] = useState<GuestDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -209,11 +271,13 @@ export default function AdminPage() {
       apiFetch<{ days: DailyUsage[] }>(
         `/api/admin/usage/daily?days=${USAGE_DAYS}`
       ),
+      apiFetch<{ days: GuestDay[] }>(`/api/admin/guests?days=${GUEST_DAYS}`),
     ])
-      .then(([statsData, usersData, dailyData]) => {
+      .then(([statsData, usersData, dailyData, guestData]) => {
         setStats(statsData);
         setUsers(usersData.users);
         setDaily(dailyData.days);
+        setGuests(guestData.days);
       })
       .catch((err: Error & { status?: number }) => {
         if (err.status === 403) {
@@ -296,6 +360,21 @@ export default function AdminPage() {
           </h2>
           <div className="mt-4">
             <UsageBarChart days={daily} />
+          </div>
+        </section>
+
+        <section className="mt-8 rounded-lg border border-gray-200 bg-white p-5">
+          <h2 className="text-lg font-semibold text-gray-900">
+            ゲスト活動（過去{GUEST_DAYS}日）
+            <span className="ml-2 text-sm font-normal text-gray-400">
+              日次共有ワークスペース
+            </span>
+          </h2>
+          <p className="mt-1 text-xs text-gray-400">
+            ゲストは毎朝{config?.reset_hour_jst ?? 4}時に新しい共有ワークスペースへ切り替わります（前日分は残存）。
+          </p>
+          <div className="mt-4">
+            <GuestActivityTable days={guests} />
           </div>
         </section>
 
