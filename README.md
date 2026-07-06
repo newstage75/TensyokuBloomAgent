@@ -8,8 +8,6 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
 
-[🌸 デモを開く（ログイン不要）](https://career-bloom-agent-frontend-1008506606124.asia-northeast1.run.app/)
-
 </div>
 
 > **Note:** このリポジトリは個人開発×GCPハッカソン（Google Cloud Hackathon 2026）向けのプロジェクトです。AIコーディングを活用した開発を目指します。開発中のため、機能やAPIは予告なく変更される可能性があります。
@@ -299,7 +297,7 @@ pytest
 
 ## 📊 デモ
 
-**👉 [https://career-bloom-agent-frontend-1008506606124.asia-northeast1.run.app/](https://career-bloom-agent-frontend-1008506606124.asia-northeast1.run.app/)**
+現在デモ環境は停止中です（ローカルまたは各自の GCP プロジェクトへデプロイしてご利用ください）。
 
 ---
 
